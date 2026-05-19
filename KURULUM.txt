@@ -1,0 +1,105 @@
+============================================================
+  VERESİYE TAKİP — MASAÜSTÜ BİLDİRİM KURULUM KILAVUZU
+============================================================
+
+Bu kılavuz, veresiye-bildirim.bat dosyasını her sabah 08:00'de
+otomatik çalıştırmak için Windows Görev Zamanlayıcısı'na nasıl
+ekleneceğini adım adım anlatır.
+
+------------------------------------------------------------
+ADIM 1 — Görev Zamanlayıcısı'nı Açın
+------------------------------------------------------------
+  Yöntem A: Başlat menüsüne "Görev Zamanlayıcısı" yazıp Enter'a basın.
+  Yöntem B: Çalıştır (Win+R) → taskschd.msc → Tamam
+
+------------------------------------------------------------
+ADIM 2 — Yeni Görev Oluşturun
+------------------------------------------------------------
+  Sağ taraftaki "Eylemler" panelinde:
+    → "Temel Görev Oluştur..." seçeneğine tıklayın.
+
+------------------------------------------------------------
+ADIM 3 — İsim ve Açıklama
+------------------------------------------------------------
+  Ad      : Veresiye Takip Bildirimi
+  Açıklama: Her sabah taksit durumunu kontrol eder.
+  → İleri'ye tıklayın.
+
+------------------------------------------------------------
+ADIM 4 — Tetikleyici
+------------------------------------------------------------
+  "Bu görevi ne zaman başlatmak istersiniz?" sorusuna:
+    → "Günlük" seçin → İleri
+
+  Başlangıç: Bugünün tarihi
+  Saat     : 08:00:00
+  Yinelenme: Her 1 günde bir
+  → İleri'ye tıklayın.
+
+------------------------------------------------------------
+ADIM 5 — Eylem
+------------------------------------------------------------
+  "Ne yapmak istersiniz?" sorusuna:
+    → "Program başlat" seçin → İleri
+
+  Program/komut dosyası alanına şu tam yolu yazın:
+    C:\Users\ismai\Desktop\Programlar\taksit_html\veresiye-bildirim.bat
+
+  (Ya da "Gözat..." butonuyla dosyayı seçin.)
+  → İleri'ye tıklayın.
+
+------------------------------------------------------------
+ADIM 6 — Özeti Onaylayın
+------------------------------------------------------------
+  Özet ekranında "Son" butonuna basmadan ÖNCE:
+    ✓ Altta "Son'a tıkladığımda bu görevin Özellikler iletişim kutusunu aç"
+      yazan kutucuğu işaretleyin.
+
+  Ardından "Son"a tıklayın.
+  → Özellikler penceresi otomatik olarak açılacaktır.
+
+  Eğer kutucuğu işaretlemeden Son'a bastıysanız:
+    Görev Zamanlayıcısı'nda "Görev Zamanlayıcısı Kitaplığı"na gidin,
+    "Veresiye Takip Bildirimi" görevini bulun, sağ tıklayın → "Özellikler".
+
+------------------------------------------------------------
+ADIM 7 — Gelişmiş Ayarlar (İsteğe Bağlı ama Önerilir)
+------------------------------------------------------------
+  Açılan Özellikler penceresinde:
+
+  [Genel] sekmesi:
+    ✓ "Kullanıcı oturum açmış olsun ya da olmasın çalıştır" seçin
+    ✓ "En yüksek ayrıcalıklarla çalıştır" kutusunu işaretleyin
+
+  [Koşullar] sekmesi:
+    ✗ "Bilgisayar AC güçlendeyse görevi başlat" seçeneğinin
+       işaretini kaldırın (dizüstü bilgisayar kullanıyorsanız)
+
+  [Ayarlar] sekmesi:
+    ✓ "Görev zaten çalışıyorsa şu kuralı uygula:" →
+       "Yeni örneği başlatma" seçin
+
+  → Tamam'a tıklayın.
+
+------------------------------------------------------------
+ADIM 8 — Görevi Test Edin
+------------------------------------------------------------
+  Görev Zamanlayıcısı'nda "Veresiye Takip Bildirimi" görevini
+  bulun, sağ tıklayın → "Çalıştır" deyin.
+
+  Tarayıcı açılmalı ve vadesi geçmiş taksitler için
+  masaüstü bildirimleri görünmelidir.
+
+------------------------------------------------------------
+NOTLAR
+------------------------------------------------------------
+  • Bildirimler için tarayıcıda en az bir kez sayfayı açıp
+    "Bildirimlere İzin Ver" butonuna tıklamanız gerekir.
+  • Aynı taksit için aynı gün içinde tekrar bildirim
+    gönderilmez (localStorage ile kontrol edilir).
+  • Sayfa açık kaldığı sürece her 60 dakikada bir de
+    otomatik kontrol yapılır.
+  • Tarayıcı bulunamazsa bat dosyası varsayılan tarayıcıyı
+    kullanır.
+
+============================================================

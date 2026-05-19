@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Veresiye Takip</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+
+:root {
+  --bg:#F5F3EE; --surface:#fff; --border:#E0DDD6; --text:#1A1917; --muted:#7A7770;
+  --danger-bg:#FEECEC; --danger:#C0392B; --danger-border:#F5C6C6;
+  --warning-bg:#FEF6E4; --warning:#B7770D; --warning-border:#F5E0A0;
+  --ok-bg:#EAF5EE; --ok:#1E7C40; --ok-border:#B8DFC5;
+  --info-bg:#EAF1FE; --info:#1A56C4; --info-border:#B8CEFB;
+  --mono:'IBM Plex Mono',monospace; --sans:'IBM Plex Sans',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh}
+
+.topbar{background:var(--text);color:#fff;padding:.85rem 2rem;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:200}
+.topbar-title{font-family:var(--mono);font-size:15px;font-weight:500;letter-spacing:.04em}
+.topbar-date{font-size:13px;color:#aaa;font-family:var(--mono)}
+
+.container{max-width:1000px;margin:0 auto;padding:2rem 1.5rem}
+
+.alert-strip{border-radius:8px;padding:.75rem 1rem;margin-bottom:8px;display:flex;align-items:flex-start;gap:10px;font-size:14px;border:1px solid;animation:fadeIn .3s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.alert-danger{background:var(--danger-bg);color:var(--danger);border-color:var(--danger-border)}
+.alert-warning{background:var(--warning-bg);color:var(--warning);border-color:var(--warning-border)}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:1.75rem}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:1rem 1.25rem}
+.stat-num{font-family:var(--mono);font-size:26px;font-weight:500}
+.stat-label{font-size:11px;color:var(--muted);margin-top:4px;text-transform:uppercase;letter-spacing:.06em}
+.red{color:var(--danger)} .amber{color:var(--warning)} .green{color:var(--ok)}
+
+.cols{display:grid;grid-template-columns:1fr 360px;gap:1.5rem;align-items:start}
+
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:1rem}
+.panel-header{padding:.9rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.panel-header h2{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.panel-body{padding:1.25rem}
+
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{padding:7px 10px;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:500;border-bottom:1px solid var(--border)}
+.tbl td{padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:middle}
+.tbl tbody tr:last-child td{border-bottom:none}
+.tbl tbody tr:hover{background:var(--bg)}
+
+.badge{display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 7px;border-radius:4px;font-weight:500;white-space:nowrap}
+.badge-danger{background:var(--danger-bg);color:var(--danger)}
+.badge-warning{background:var(--warning-bg);color:var(--warning)}
+.badge-ok{background:var(--ok-bg);color:var(--ok)}
+.badge-info{background:var(--info-bg);color:var(--info)}
+.badge-gray{background:#f0ede8;color:var(--muted)}
+
+.taksit-bar{display:flex;gap:3px;align-items:center;flex-wrap:wrap}
+.taksit-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.dot-paid{background:var(--ok)}
+.dot-due{background:var(--danger)}
+.dot-soon{background:var(--warning)}
+.dot-future{background:#D0CEC8}
+
+/* MODAL */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:300;align-items:center;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:var(--surface);border-radius:14px;width:560px;max-width:96vw;max-height:90vh;overflow-y:auto}
+.modal-head{padding:1.25rem 1.5rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--surface);z-index:10}
+.modal-head h3{font-size:16px;font-weight:500}
+.modal-close{background:none;border:none;font-size:20px;cursor:pointer;color:var(--muted);padding:2px 8px;border-radius:4px}
+.modal-close:hover{background:var(--bg)}
+.modal-body{padding:1.5rem}
+.modal-footer{padding:1rem 1.5rem;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;position:sticky;bottom:0;background:var(--surface)}
+
+.taksit-list{border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-top:.75rem}
+.taksit-item{display:grid;grid-template-columns:28px 1fr auto auto;gap:8px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--border);font-size:13px}
+.taksit-item:last-child{border-bottom:none}
+.taksit-item.paid{background:var(--ok-bg)}
+.taksit-item.overdue{background:var(--danger-bg)}
+.taksit-item.soon{background:var(--warning-bg)}
+.taksit-num{font-family:var(--mono);font-size:11px;color:var(--muted);font-weight:500}
+.odeme-btn{background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok-border);border-radius:5px;padding:3px 10px;font-size:12px;cursor:pointer;font-family:var(--sans);font-weight:500;white-space:nowrap}
+.odeme-btn:hover{background:var(--ok);color:#fff}
+.geri-btn{background:var(--danger-bg);color:var(--danger);border:1px solid var(--danger-border);border-radius:5px;padding:3px 8px;font-size:12px;cursor:pointer;font-family:var(--sans);white-space:nowrap}
+.geri-btn:hover{background:var(--danger);color:#fff}
+
+.form-group{margin-bottom:11px}
+.form-group label{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:4px;font-weight:500}
+.form-group input,.form-group select{width:100%;border:1px solid var(--border);border-radius:7px;padding:8px 10px;font-size:14px;font-family:var(--sans);background:var(--bg);color:var(--text);outline:none;transition:border-color .15s}
+.form-group input:focus{border-color:var(--text);background:#fff}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+.btn-primary{background:var(--text);color:#fff;border:none;border-radius:7px;padding:9px 18px;font-size:14px;font-family:var(--sans);font-weight:500;cursor:pointer;transition:opacity .15s}
+.btn-primary:hover{opacity:.85}
+.btn-secondary{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:7px;padding:9px 18px;font-size:14px;font-family:var(--sans);font-weight:500;cursor:pointer}
+.btn-secondary:hover{background:var(--bg)}
+
+.success-msg{font-size:13px;color:var(--ok);text-align:center;margin-top:8px;min-height:18px}
+
+.search-wrap{position:relative;margin-bottom:.75rem}
+.search-wrap input{width:100%;border:1px solid var(--border);border-radius:7px;padding:8px 11px 8px 32px;font-size:14px;font-family:var(--sans);background:var(--bg);color:var(--text);outline:none}
+.search-wrap input:focus{border-color:var(--text);background:#fff}
+.search-icon{position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.filter-tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.ftab{border:1px solid var(--border);background:var(--surface);border-radius:6px;padding:4px 11px;font-size:11px;cursor:pointer;color:var(--muted);font-family:var(--sans);font-weight:500;text-transform:uppercase;letter-spacing:.05em;transition:all .15s}
+.ftab.active{background:var(--text);color:#fff;border-color:var(--text)}
+
+.del-btn{background:none;border:none;cursor:pointer;color:var(--muted);padding:3px 6px;border-radius:4px;font-size:14px;line-height:1;transition:all .15s}
+.del-btn:hover{background:var(--danger-bg);color:var(--danger)}
+.detail-btn{background:none;border:1px solid var(--border);cursor:pointer;color:var(--text);padding:3px 8px;border-radius:4px;font-size:11px;font-family:var(--sans);transition:all .15s}
+.detail-btn:hover{background:var(--info-bg);border-color:var(--info-border);color:var(--info)}
+
+.empty-row td{text-align:center;color:var(--muted);font-size:14px;padding:2.5rem 0}
+.ozet-row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border);font-size:14px}
+.ozet-row:last-child{border-bottom:none}
+.onizleme-box{background:var(--bg);border-radius:7px;padding:.75rem;font-size:13px;color:var(--muted);margin-bottom:10px;min-height:36px}
+
+@media(max-width:720px){.cols{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}}
+@media print{.topbar,.modal-bg,.filter-tabs,.search-wrap,.del-btn,.detail-btn{display:none!important}.cols{grid-template-columns:1fr}body{background:#fff}}
+
+/* BİLDİRİM BANNER */
+.notif-banner{background:#FEF3C7;border-bottom:2px solid #F59E0B;padding:.7rem 2rem;display:flex;align-items:center;gap:12px;font-size:14px;color:#78350F}
+.notif-banner svg{flex-shrink:0;color:#D97706}
+.notif-banner-txt{flex:1;font-weight:500}
+.notif-banner-btn{background:#D97706;color:#fff;border:none;border-radius:6px;padding:6px 16px;font-size:13px;font-family:var(--sans);font-weight:600;cursor:pointer;white-space:nowrap;transition:background .15s}
+.notif-banner-btn:hover{background:#B45309}
+@media print{.notif-banner{display:none!important}}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span class="topbar-title">📋 Veresiye &amp; Taksit Takip</span>
+  <span class="topbar-date" id="topbar-date"></span>
+</div>
+
+<div id="notif-banner" class="notif-banner" style="display:none">
+  <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+  <span class="notif-banner-txt" id="notif-banner-txt">Vadesi gelen taksitler için masaüstü bildirimleri almak ister misiniz?</span>
+  <button class="notif-banner-btn" id="notif-banner-btn" onclick="izinIste()">Bildirimlere İzin Ver</button>
+</div>
+
+<div class="container">
+  <div id="alerts-area" style="margin-bottom:1.5rem"></div>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-num" id="s-kisi">0</div><div class="stat-label">Müşteri</div></div>
+    <div class="stat"><div class="stat-num" id="s-taksit">0</div><div class="stat-label">Toplam taksit</div></div>
+    <div class="stat"><div class="stat-num red" id="s-gecmis">0</div><div class="stat-label">Vadesi geçmiş</div></div>
+    <div class="stat"><div class="stat-num amber" id="s-yakin">0</div><div class="stat-label">Bu hafta vadesi dolan</div></div>
+  </div>
+
+  <div class="cols">
+    <!-- LİSTE -->
+    <div>
+      <div class="search-wrap">
+        <svg class="search-icon" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" id="arama" placeholder="Müşteri ara..." oninput="render()">
+      </div>
+      <div class="filter-tabs">
+        <button class="ftab active" onclick="setFilter(this,'hepsi')">Hepsi</button>
+        <button class="ftab" onclick="setFilter(this,'gecmis')">Vadesi geçmiş</button>
+        <button class="ftab" onclick="setFilter(this,'yakin')">Bu hafta</button>
+        <button class="ftab" onclick="setFilter(this,'ok')">Zamanında</button>
+        <button class="ftab" onclick="setFilter(this,'tamamlandi')">Tamamlandı</button>
+      </div>
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Kayıtlar</h2>
+          <span style="font-family:var(--mono);font-size:12px;color:var(--muted)" id="liste-sayi"></span>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="tbl">
+            <thead><tr>
+              <th>Müşteri</th>
+              <th>Toplam / Plan</th>
+              <th>Sonraki taksit</th>
+              <th>İlerleme</th>
+              <th></th>
+            </tr></thead>
+            <tbody id="tbl-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- FORM + ÖZET -->
+    <div>
+      <div class="panel">
+        <div class="panel-header"><h2>Yeni kayıt ekle</h2></div>
+        <div class="panel-body">
+          <div class="form-group">
+            <label>Müşteri adı soyadı</label>
+            <input type="text" id="inp-ad" placeholder="Ali Yılmaz">
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Toplam tutar (₺)</label>
+              <input type="number" id="inp-tutar" placeholder="1200" min="0" step="0.01" oninput="onizle()">
+            </div>
+            <div class="form-group">
+              <label>Taksit sayısı</label>
+              <input type="number" id="inp-taksit" placeholder="3" min="1" max="60" value="1" oninput="onizle()">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>İlk ödeme tarihi</label>
+              <input type="date" id="inp-ilktarih">
+            </div>
+            <div class="form-group">
+              <label>Her ayın kaçında?</label>
+              <input type="number" id="inp-gun" placeholder="1–28" min="1" max="28" value="1">
+            </div>
+          </div>
+          <div class="onizleme-box" id="onizleme"></div>
+          <div class="form-group">
+            <label>Not (isteğe bağlı)</label>
+            <input type="text" id="inp-not" placeholder="Ürün, açıklama...">
+          </div>
+          <button class="btn-primary" style="width:100%" onclick="ekle()">+ Kayıt Ekle</button>
+          <div class="success-msg" id="success-msg"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><h2>Finansal özet</h2></div>
+        <div class="panel-body" id="ozet-panel"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DETAY MODAL -->
+<div class="modal-bg" id="modal-bg" onclick="bgClick(event)">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modal-title">Taksit Detayı</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="closeModal()">Kapat</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════
+// VERİ YAPISI
+// { id, ad, tutar, taksitSayisi, odemeGunu, not,
+//   taksitler: [{no, tarih, tutar, odendi}] }
+// ════════════════════════════════════════
+
+function offsetDate(n){
+  const d=new Date(); d.setDate(d.getDate()+n);
+  return d.toISOString().split("T")[0];
+}
+function ayEkle(tarihStr, ayFarki, gun){
+  const d=new Date(tarihStr);
+  d.setMonth(d.getMonth()+ayFarki);
+  const maxG=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
+  d.setDate(Math.min(gun,maxG));
+  return d.toISOString().split("T")[0];
+}
+function gunFarki(vade){
+  const a=new Date(); a.setHours(0,0,0,0);
+  const b=new Date(vade); b.setHours(0,0,0,0);
+  return Math.round((b-a)/86400000);
+}
+function fmtTarih(s){
+  if(!s) return "-";
+  const [y,m,d]=s.split("-"); return `${d}.${m}.${y}`;
+}
+function fmt(n){ return n.toLocaleString("tr-TR",{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function escHtml(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+function kayitOlustur(id,ad,tutar,taksitSayisi,odemeGunu,not,ilkTarih){
+  const tt=Math.round(tutar/taksitSayisi*100)/100;
+  const taksitler=[];
+  for(let i=0;i<taksitSayisi;i++){
+    let tarih;
+    if(i===0){
+      const d=new Date(ilkTarih);
+      const maxG=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
+      d.setDate(Math.min(odemeGunu,maxG));
+      tarih=d.toISOString().split("T")[0];
+    } else {
+      tarih=ayEkle(ilkTarih,i,odemeGunu);
+    }
+    const kt=i===taksitSayisi-1 ? Math.round((tutar-tt*(taksitSayisi-1))*100)/100 : tt;
+    taksitler.push({no:i+1,tarih,tutar:kt,odendi:false});
+  }
+  return {id,ad,tutar,taksitSayisi,odemeGunu,not,taksitler};
+}
+
+// Demo verisi
+const DEMO=(()=>{
+  const d=[
+    kayitOlustur(1,"Mehmet Kaya",   900, 3, 5,  "Bakliyat",      offsetDate(-35)),
+    kayitOlustur(2,"Fatma Demir",   600, 2, 10, "Süt ürünleri",  offsetDate(-10)),
+    kayitOlustur(3,"Hasan Çelik",  1500, 5, 15, "",              offsetDate(-5)),
+    kayitOlustur(4,"Ayşe Yıldız",  240, 1, 20, "Un, şeker",     offsetDate(6)),
+  ];
+  d[0].taksitler[0].odendi=true;
+  d[1].taksitler[0].odendi=true;
+  d[2].taksitler[0].odendi=true;
+  d[2].taksitler[1].odendi=true;
+  return d;
+})();
+
+let kayitlar=(()=>{ try{const s=localStorage.getItem("vr_v3");if(s)return JSON.parse(s);}catch(e){} return DEMO; })();
+let nextId=Math.max(0,...kayitlar.map(k=>k.id))+1;
+let filtre="hepsi";
+
+function saveData(){ try{localStorage.setItem("vr_v3",JSON.stringify(kayitlar));}catch(e){} }
+
+function taksitDurum(tarih,odendi){
+  if(odendi) return {label:"Ödendi",cls:"badge-ok",cat:"tamamlandi",dot:"dot-paid"};
+  const g=gunFarki(tarih);
+  if(g<0)   return {label:`${Math.abs(g)}g geçti`,cls:"badge-danger",cat:"gecmis",dot:"dot-due"};
+  if(g===0) return {label:"Bugün!",cls:"badge-danger",cat:"gecmis",dot:"dot-due"};
+  if(g<=7)  return {label:`${g}g kaldı`,cls:"badge-warning",cat:"yakin",dot:"dot-soon"};
+  return          {label:`${g}g kaldı`,cls:"badge-gray",cat:"ok",dot:"dot-future"};
+}
+
+function sonrakiTaksit(k){ return k.taksitler.find(t=>!t.odendi)||null; }
+
+function kayitKat(k){
+  if(k.taksitler.every(t=>t.odendi)) return "tamamlandi";
+  const s=sonrakiTaksit(k); if(!s) return "tamamlandi";
+  return taksitDurum(s.tarih,s.odendi).cat;
+}
+
+// ── RENDER ──
+function render(){
+  const ara=(document.getElementById("arama").value||"").toLowerCase();
+  document.getElementById("topbar-date").textContent=new Date().toLocaleDateString("tr-TR",{day:"2-digit",month:"long",year:"numeric"});
+
+  const tumT=kayitlar.flatMap(k=>k.taksitler.map(t=>({...t,kayit:k})));
+  const gecT=tumT.filter(t=>!t.odendi&&gunFarki(t.tarih)<=0);
+  const yakT=tumT.filter(t=>!t.odendi&&gunFarki(t.tarih)>0&&gunFarki(t.tarih)<=7);
+
+  document.getElementById("s-kisi").textContent=kayitlar.length;
+  document.getElementById("s-taksit").textContent=tumT.length;
+  document.getElementById("s-gecmis").textContent=gecT.length;
+  document.getElementById("s-yakin").textContent=yakT.length;
+
+  // Uyarılar
+  const al=document.getElementById("alerts-area"); al.innerHTML="";
+  const ICON='<svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="flex-shrink:0;margin-top:1px"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+  gecT.sort((a,b)=>gunFarki(a.tarih)-gunFarki(b.tarih)).forEach(t=>{
+    const g=gunFarki(t.tarih);
+    const msg=g===0?"Bugün vadesi!":`${Math.abs(g)} gün önce vadesi geçti`;
+    al.innerHTML+=`<div class="alert-strip alert-danger">${ICON}<div><strong>${escHtml(t.kayit.ad)}</strong> — ${t.no}. taksit — ${msg} — <strong>₺${fmt(t.tutar)}</strong></div></div>`;
+  });
+  yakT.slice(0,4).forEach(t=>{
+    al.innerHTML+=`<div class="alert-strip alert-warning">${ICON}<div><strong>${escHtml(t.kayit.ad)}</strong> — ${t.no}. taksit — ${gunFarki(t.tarih)} gün sonra vadesi doluyor — <strong>₺${fmt(t.tutar)}</strong></div></div>`;
+  });
+
+  // Tablo
+  let liste=kayitlar
+    .filter(k=>!ara||k.ad.toLowerCase().includes(ara))
+    .filter(k=>filtre==="hepsi"||kayitKat(k)===filtre)
+    .sort((a,b)=>{
+      const sa=sonrakiTaksit(a),sb=sonrakiTaksit(b);
+      if(!sa&&!sb) return 0; if(!sa) return 1; if(!sb) return -1;
+      return gunFarki(sa.tarih)-gunFarki(sb.tarih);
+    });
+
+  document.getElementById("liste-sayi").textContent=liste.length+" kayıt";
+
+  const tbody=document.getElementById("tbl-body");
+  if(!liste.length){
+    tbody.innerHTML=`<tr class="empty-row"><td colspan="5">Kayıt bulunamadı.</td></tr>`; return;
+  }
+  tbody.innerHTML=liste.map(k=>{
+    const sonraki=sonrakiTaksit(k);
+    const odenenSayi=k.taksitler.filter(t=>t.odendi).length;
+    const tamam=odenenSayi===k.taksitSayisi;
+    const dotlar=k.taksitler.map(t=>`<span class="taksit-dot ${taksitDurum(t.tarih,t.odendi).dot}" title="${t.no}. taksit"></span>`).join("");
+    let sonrakiHtml=tamam
+      ? `<span class="badge badge-ok">Tamamlandı ✓</span>`
+      : (()=>{
+          const d=taksitDurum(sonraki.tarih,sonraki.odendi);
+          return `<div style="font-family:var(--mono);font-weight:500">${fmtTarih(sonraki.tarih)}</div>
+                  <div style="margin-top:3px"><span class="badge ${d.cls}">${sonraki.no}. taksit · ${d.label}</span></div>`;
+        })();
+    return `<tr>
+      <td><div style="font-weight:500">${escHtml(k.ad)}</div>${k.not?`<div style="font-size:11px;color:var(--muted)">${escHtml(k.not)}</div>`:""}</td>
+      <td><div style="font-family:var(--mono);font-weight:500">₺${fmt(k.tutar)}</div><div style="font-size:11px;color:var(--muted)">${k.taksitSayisi} taksit · her ayın ${k.odemeGunu}i</div></td>
+      <td>${sonrakiHtml}</td>
+      <td><div class="taksit-bar">${dotlar}</div><div style="font-size:11px;color:var(--muted);margin-top:4px">${odenenSayi}/${k.taksitSayisi} ödendi</div></td>
+      <td style="white-space:nowrap"><button class="detail-btn" onclick="detayAc(${k.id})" style="margin-right:4px">Detay</button><button class="del-btn" onclick="sil(${k.id})" title="Sil">✕</button></td>
+    </tr>`;
+  }).join("");
+
+  // Özet
+  const kalanAlacak=kayitlar.reduce((s,k)=>s+k.taksitler.filter(t=>!t.odendi).reduce((a,t)=>a+t.tutar,0),0);
+  const gecmisAlacak=gecT.reduce((s,t)=>s+t.tutar,0);
+  const tahsilEdilen=kayitlar.reduce((s,k)=>s+k.taksitler.filter(t=>t.odendi).reduce((a,t)=>a+t.tutar,0),0);
+  const now=new Date();
+  const buAy=tumT.filter(t=>{if(t.odendi)return false;const d=new Date(t.tarih);return d.getFullYear()===now.getFullYear()&&d.getMonth()===now.getMonth();}).reduce((s,t)=>s+t.tutar,0);
+  document.getElementById("ozet-panel").innerHTML=`
+    <div class="ozet-row"><span style="color:var(--muted)">Kalan alacak</span><span style="font-family:var(--mono);font-weight:500">₺${fmt(kalanAlacak)}</span></div>
+    <div class="ozet-row"><span style="color:var(--muted)">Vadesi geçmiş</span><span style="font-family:var(--mono);font-weight:500;color:var(--danger)">₺${fmt(gecmisAlacak)}</span></div>
+    <div class="ozet-row"><span style="color:var(--muted)">Bu ay bekleyen</span><span style="font-family:var(--mono);font-weight:500;color:var(--warning)">₺${fmt(buAy)}</span></div>
+    <div class="ozet-row"><span style="color:var(--muted)">Tahsil edilen</span><span style="font-family:var(--mono);font-weight:500;color:var(--ok)">₺${fmt(tahsilEdilen)}</span></div>`;
+}
+
+// ── EKLE ──
+function ekle(){
+  const ad=document.getElementById("inp-ad").value.trim();
+  const tutar=parseFloat(document.getElementById("inp-tutar").value);
+  const taksitSayisi=parseInt(document.getElementById("inp-taksit").value)||1;
+  const ilkTarih=document.getElementById("inp-ilktarih").value;
+  const odemeGunu=parseInt(document.getElementById("inp-gun").value)||1;
+  const not=document.getElementById("inp-not").value.trim();
+  if(!ad||!tutar||!ilkTarih){alert("Lütfen ad, tutar ve ilk ödeme tarihi girin.");return;}
+  if(taksitSayisi<1||taksitSayisi>60){alert("Taksit sayısı 1-60 arasında olmalı.");return;}
+  if(odemeGunu<1||odemeGunu>28){alert("Ödeme günü 1-28 arasında olmalı.");return;}
+  kayitlar.push(kayitOlustur(nextId++,ad,tutar,taksitSayisi,odemeGunu,not,ilkTarih));
+  saveData();
+  ["inp-ad","inp-tutar","inp-not"].forEach(i=>document.getElementById(i).value="");
+  document.getElementById("inp-taksit").value="1";
+  document.getElementById("inp-gun").value="1";
+  document.getElementById("onizleme").innerHTML="";
+  const msg=document.getElementById("success-msg");
+  msg.textContent="✓ Kayıt eklendi."; setTimeout(()=>msg.textContent="",2500);
+  render();
+}
+
+function sil(id){
+  if(!confirm("Bu kaydı ve tüm taksitlerini silmek istediğinize emin misiniz?"))return;
+  kayitlar=kayitlar.filter(k=>k.id!==id); saveData(); render();
+}
+
+function onizle(){
+  const tutar=parseFloat(document.getElementById("inp-tutar").value)||0;
+  const n=parseInt(document.getElementById("inp-taksit").value)||1;
+  const el=document.getElementById("onizleme");
+  if(!tutar||n<1){el.innerHTML="";return;}
+  const tt=Math.round(tutar/n*100)/100;
+  el.innerHTML=`<strong style="color:var(--text)">₺${fmt(tt)}</strong> × ${n} taksit = ₺${fmt(tutar)}`;
+}
+
+// ── DETAY MODAL ──
+function detayAc(id){
+  const k=kayitlar.find(x=>x.id===id); if(!k)return;
+  document.getElementById("modal-title").textContent=k.ad+" — Taksit Detayı";
+  renderModal(k);
+  document.getElementById("modal-bg").classList.add("open");
+}
+function renderModal(k){
+  const odenenSayi=k.taksitler.filter(t=>t.odendi).length;
+  const kalan=k.taksitler.filter(t=>!t.odendi).reduce((s,t)=>s+t.tutar,0);
+  const odenen=k.tutar-kalan;
+  let html=`
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:1.25rem">
+      <div style="background:var(--bg);border-radius:8px;padding:.75rem;text-align:center">
+        <div style="font-family:var(--mono);font-size:17px;font-weight:500">₺${fmt(k.tutar)}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px;text-transform:uppercase">Toplam</div>
+      </div>
+      <div style="background:var(--ok-bg);border-radius:8px;padding:.75rem;text-align:center">
+        <div style="font-family:var(--mono);font-size:17px;font-weight:500;color:var(--ok)">₺${fmt(odenen)}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px;text-transform:uppercase">Ödendi</div>
+      </div>
+      <div style="background:var(--danger-bg);border-radius:8px;padding:.75rem;text-align:center">
+        <div style="font-family:var(--mono);font-size:17px;font-weight:500;color:var(--danger)">₺${fmt(kalan)}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px;text-transform:uppercase">Kalan</div>
+      </div>
+    </div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:.6rem;text-transform:uppercase;letter-spacing:.05em">
+      Her ayın ${k.odemeGunu}inde · ${k.taksitSayisi} taksit · ${odenenSayi} ödendi
+    </div>
+    <div class="taksit-list">`;
+  k.taksitler.forEach(t=>{
+    const d=taksitDurum(t.tarih,t.odendi);
+    const rowCls=t.odendi?"paid":d.cat==="gecmis"?"overdue":d.cat==="yakin"?"soon":"";
+    html+=`<div class="taksit-item ${rowCls}">
+      <span class="taksit-num">${t.no}.</span>
+      <div>
+        <div style="font-weight:500">${fmtTarih(t.tarih)}</div>
+        <span class="badge ${d.cls}">${d.label}</span>
+      </div>
+      <span style="font-family:var(--mono);font-weight:500">₺${fmt(t.tutar)}</span>
+      <div>
+        ${t.odendi
+          ? `<button class="geri-btn" onclick="taksitGeriAl(${k.id},${t.no})">Geri al</button>`
+          : `<button class="odeme-btn" onclick="taksitOde(${k.id},${t.no})">Ödendi ✓</button>`
+        }
+      </div>
+    </div>`;
+  });
+  html+="</div>";
+  document.getElementById("modal-body").innerHTML=html;
+}
+function taksitOde(kid,tno){
+  const k=kayitlar.find(x=>x.id===kid);
+  k.taksitler.find(t=>t.no===tno).odendi=true;
+  saveData(); renderModal(k); render();
+}
+function taksitGeriAl(kid,tno){
+  const k=kayitlar.find(x=>x.id===kid);
+  k.taksitler.find(t=>t.no===tno).odendi=false;
+  saveData(); renderModal(k); render();
+}
+function closeModal(){ document.getElementById("modal-bg").classList.remove("open"); }
+function bgClick(e){ if(e.target===document.getElementById("modal-bg")) closeModal(); }
+
+function setFilter(el,f){
+  filtre=f;
+  document.querySelectorAll(".ftab").forEach(b=>b.classList.remove("active"));
+  el.classList.add("active"); render();
+}
+
+document.getElementById("inp-ilktarih").value=offsetDate(0);
+render();
+
+// ════════════════════════════════════════
+// BİLDİRİM SİSTEMİ
+// ════════════════════════════════════════
+const NOTIF_TITLE = "Veresiye Takip — Ödeme Uyarısı";
+
+function _notifKey(kayitId, taksitNo) {
+  const bugun = new Date().toISOString().split("T")[0];
+  return "vr_notif_" + kayitId + "_" + taksitNo + "_" + bugun;
+}
+
+function _notifGonderildi(kayitId, taksitNo) {
+  return localStorage.getItem(_notifKey(kayitId, taksitNo)) === "1";
+}
+
+function _notifIsaretle(kayitId, taksitNo) {
+  localStorage.setItem(_notifKey(kayitId, taksitNo), "1");
+}
+
+function bildirimGonder(kayit, taksit) {
+  if (_notifGonderildi(kayit.id, taksit.no)) return;
+  const g = gunFarki(taksit.tarih);
+  const durum = g === 0 ? "Bugün vadesi!" : Math.abs(g) + " gün önce vadesi geçti";
+  const body = kayit.ad + " — " + taksit.no + ". taksit — " + fmt(taksit.tutar) + " TL — " + durum;
+  try {
+    const n = new Notification(NOTIF_TITLE, { body: body });
+    n.onclick = function() { window.focus(); n.close(); };
+  } catch(e) {}
+  _notifIsaretle(kayit.id, taksit.no);
+}
+
+function taksitleriKontrolEt() {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  kayitlar.forEach(function(k) {
+    k.taksitler.forEach(function(t) {
+      if (!t.odendi && gunFarki(t.tarih) <= 0) bildirimGonder(k, t);
+    });
+  });
+}
+
+function bannerGuncelle() {
+  var banner = document.getElementById("notif-banner");
+  var btn = document.getElementById("notif-banner-btn");
+  var txt = document.getElementById("notif-banner-txt");
+  if (!("Notification" in window)) { banner.style.display = "none"; return; }
+  if (Notification.permission === "granted") {
+    banner.style.display = "none";
+  } else if (Notification.permission === "denied") {
+    banner.style.display = "flex";
+    btn.style.display = "none";
+    txt.textContent = "⚠ Bildirimler engellendi. İzin vermek için tarayıcı adres çubuğundaki kilit simgesini kullanın.";
+  } else {
+    banner.style.display = "flex";
+    btn.style.display = "";
+    txt.textContent = "Vadesi gelen taksitler için masaüstü bildirimleri almak ister misiniz?";
+  }
+}
+
+function izinIste() {
+  if (!("Notification" in window)) return;
+  Notification.requestPermission().then(function(perm) {
+    bannerGuncelle();
+    if (perm === "granted") taksitleriKontrolEt();
+  });
+}
+
+if ("Notification" in window) {
+  bannerGuncelle();
+  if (Notification.permission === "granted") taksitleriKontrolEt();
+  setInterval(taksitleriKontrolEt, 60 * 60 * 1000);
+}
+</script>
+</body>
+</html>
